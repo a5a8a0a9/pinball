@@ -291,12 +291,12 @@ export class PinballScene {
     const vFovRad = (this.camera.fov * Math.PI) / 180;
     const tanHalfV = Math.tan(vFovRad * 0.5);
 
-    // 完整包覆範圍：寬含左票疊到右大紅球 (~19.2)，高含頂部看板+狀態列留白到前方大彈珠盒 (~30.2)
+    // 完整包覆範圍：寬含左票疊到右大紅球 (~19.2)，高含頂部狀態列＋跑馬燈留白到前方大彈珠盒 (~31.4)
     const needW = 19.2;
-    const needH = 30.2;
+    const needH = 31.4;
     const distForH = needH / 2 / tanHalfV;
     const distForW = needW / 2 / (tanHalfV * Math.max(0.38, aspect));
-    const dist = Math.max(38.5, distForH, distForW);
+    const dist = Math.max(40.2, distForH, distForW);
 
     // 2.5D 俯視角方向向量（手機直立稍微拉平一點讓機台在垂直螢幕中更飽滿好點）
     const isPortrait = aspect < 0.85;
@@ -304,7 +304,7 @@ export class PinballScene {
     const dirZ = isPortrait ? 0.6 : 0.644;
     const targetX = -0.35; // 微微偏左補償最左側已折疊彩票疊
     const targetY = -1.55;
-    const targetZ = isPortrait ? 0.35 : 0.75;
+    const targetZ = isPortrait ? 0.1 : 0.35;
 
     this.camera.position.set(targetX, targetY + dist * dirY, targetZ + dist * dirZ);
     this.camera.lookAt(targetX, targetY, targetZ);
