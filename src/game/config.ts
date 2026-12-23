@@ -75,8 +75,8 @@ export const PHYSICS = {
   damping: 0.9986,
   subSteps: 8,
   maxSpeed: 46.0,
-  plungerMaxLaunchSpeed: 42.5,
-  plungerMinLaunchSpeed: 23.5
+  plungerMaxLaunchSpeed: 41.2,
+  plungerMinLaunchSpeed: 26.8
 } as const;
 
 /** 建立底部經典 12 條球道資訊 */
@@ -107,50 +107,61 @@ export function buildPins(lanes: LaneDef[]): PinDef[] {
   const playRight = BOARD.shooterWallX;
   const playCenter = (playLeft + playRight) * 0.5;
 
-  // 1. 頂部圓弧內側分流釘
-  const topArcPins: Array<[number, number]> = [
-    [-4.3, 7.6],
-    [-2.4, 8.7],
-    [-0.5, 9.0],
-    [1.5, 8.6],
-    [3.4, 7.6],
-    [4.6, 6.2]
+  // 1. 頂部圓弧分流釘：
+  // - 右上 (42°, r=6.05) 在發射道出口上方先撥開貼右滑落的球，避免直衝第 12 洞
+  // - 左上 (118° / 150°, r=6.18) 攔截滿力貼頂弧飛來的球，撥向中左主釘陣，避免順軌道滑進第 1 洞
+  const topArcDefs: Array<{ angleDeg: number; r: number }> = [
+    { angleDeg: 42, r: 6.05 },
+    { angleDeg: 64, r: 5.75 },
+    { angleDeg: 90, r: 5.82 },
+    { angleDeg: 118, r: 6.18 },
+    { angleDeg: 135, r: 5.65 },
+    { angleDeg: 152, r: 6.18 }
   ];
-  for (const [x, y] of topArcPins) {
-    pins.push({ x, y, radius: 0.115, kind: 'nail', restitution: 0.62 });
+  for (const d of topArcDefs) {
+    const rad = (d.angleDeg * Math.PI) / 180;
+    pins.push({
+      x: Math.cos(rad) * d.r,
+      y: BOARD.archCenterY + Math.sin(rad) * d.r,
+      radius: 0.12,
+      kind: 'nail',
+      restitution: 0.68
+    });
   }
 
-  // 2. 經典 3 顆復古橡皮彈力圈
+  // 2. 經典 3 顆復古橡皮彈力圈（左右對稱平衡分流）
   const bumpers: Array<{ x: number; y: number; color: number }> = [
-    { x: playCenter, y: 4.8, color: 0xe63946 },
-    { x: playCenter - 3.05, y: 2.5, color: 0xffb703 },
-    { x: playCenter + 3.05, y: 2.5, color: 0xffb703 }
+    { x: playCenter - 0.1, y: 5.05, color: 0xe63946 },
+    { x: playCenter - 3.35, y: 2.75, color: 0xffb703 },
+    { x: playCenter + 3.25, y: 2.75, color: 0xffb703 }
   ];
   for (const b of bumpers) {
     pins.push({
       x: b.x,
       y: b.y,
-      radius: 0.42,
+      radius: 0.43,
       kind: 'bumper',
       restitution: 0.88,
       color: b.color
     });
   }
 
-  // 3. 12 洞專用密集菱形主釘陣（最小淨距 > 0.85，遠大於球徑 0.49，絕不卡珠）
-  const rows: Array<{ y: number; count: number; span: number }> = [
-    { y: 6.2, count: 7, span: 8.6 },
-    { y: 3.65, count: 6, span: 7.4 },
-    { y: 1.05, count: 9, span: 10.6 },
-    { y: -0.25, count: 8, span: 9.4 },
-    { y: -1.55, count: 9, span: 10.6 },
-    { y: -2.85, count: 8, span: 9.4 },
-    { y: -4.15, count: 9, span: 10.6 },
-    { y: -5.45, count: 8, span: 9.5 }
+  // 3. 12 洞均衡菱形主釘陣（最外釘距牆中心距 0.71、淨隙 0.60 > 球徑 0.49，不卡珠且不會讓左右邊形成直通快車道）
+  const rows: Array<{ y: number; count: number; span: number; offsetX?: number }> = [
+    { y: 6.45, count: 7, span: 8.6 },
+    { y: 4.1, count: 8, span: 10.4 },
+    { y: 2.55, count: 7, span: 9.8 },
+    { y: 1.15, count: 9, span: 10.92 },
+    { y: -0.15, count: 8, span: 9.8 },
+    { y: -1.45, count: 9, span: 10.92 },
+    { y: -2.75, count: 8, span: 9.8 },
+    { y: -4.05, count: 9, span: 10.92 },
+    { y: -5.35, count: 8, span: 9.8 },
+    { y: -6.15, count: 9, span: 10.8 }
   ];
 
   for (const row of rows) {
-    const startX = playCenter - row.span * 0.5;
+    const startX = playCenter + (row.offsetX ?? 0) - row.span * 0.5;
     const step = row.count > 1 ? row.span / (row.count - 1) : 0;
     for (let i = 0; i < row.count; i++) {
       const x = startX + i * step;
@@ -158,14 +169,14 @@ export function buildPins(lanes: LaneDef[]): PinDef[] {
       if (nearBumper) continue;
       if (row.y > BOARD.archCenterY) {
         const distArch = Math.hypot(x, row.y - BOARD.archCenterY);
-        if (distArch > BOARD.archRadius - 0.85) continue;
+        if (distArch > BOARD.archRadius - 0.82) continue;
       }
       pins.push({
         x,
         y: row.y,
         radius: 0.11,
         kind: 'nail',
-        restitution: 0.58
+        restitution: 0.6
       });
     }
   }
