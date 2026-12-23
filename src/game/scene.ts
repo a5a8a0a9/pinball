@@ -307,12 +307,12 @@ export class PinballScene {
     const vFovRad = (this.camera.fov * Math.PI) / 180;
     const tanHalfV = Math.tan(vFovRad * 0.5);
 
-    // 完整包覆範圍：寬含左票疊到右大紅球 (~19.2)，高含頂部狀態列＋跑馬燈留白到前方大彈珠盒 (~31.4)
+    // 完整包覆範圍：寬含左票疊到右大紅球 (~19.2)，高含頂部狀態列＋跑馬燈留白到前方大彈珠盒 (~32.8)
     const needW = 19.2;
-    const needH = 31.4;
+    const needH = 32.8;
     const distForH = needH / 2 / tanHalfV;
     const distForW = needW / 2 / (tanHalfV * Math.max(0.38, aspect));
-    const dist = Math.max(40.2, distForH, distForW);
+    const dist = Math.max(42.2, distForH, distForW);
 
     // 2.5D 俯視角方向向量（手機直立稍微拉平一點讓機台在垂直螢幕中更飽滿好點）
     const isPortrait = aspect < 0.85;
@@ -791,8 +791,8 @@ export class PinballScene {
   /** 建立左下方 3D 實體「START / 開始」街機紅橘圓按鈕（參考實機照片左下方） */
   private buildStartArcadeButton(): void {
     const btnGroup = new THREE.Group();
-    // 鑲嵌在機台左前下緣實木寬飾板上（左前出票機正上方，清楚好點）
-    btnGroup.position.set(-4.35, -BOARD.halfHeight - 0.62, 0.92);
+    // 鑲嵌在機台左前下緣實木寬飾板頂面之上（z = 1.04 完整顯露 START / 開始 銘牌與立體大紅鈕）
+    btnGroup.position.set(-4.35, -BOARD.halfHeight - 0.62, 1.04);
     this.boardGroup.add(btnGroup);
 
     // 復古暖米黃「START / 開始」銘牌底板
