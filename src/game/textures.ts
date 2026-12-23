@@ -91,7 +91,7 @@ export function createPlayfieldTexture(lanes: LaneDef[]): THREE.CanvasTexture {
   ctx.stroke();
   ctx.restore();
 
-  // 4. 頂部「小時候彈珠堂」彩繪標題
+  // 4. 頂部「彈珠任務」彩繪標題
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -101,13 +101,13 @@ export function createPlayfieldTexture(lanes: LaneDef[]): THREE.CanvasTexture {
   ctx.font = '900 72px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
   ctx.lineWidth = 12;
   ctx.strokeStyle = '#6c120d';
-  ctx.strokeText('★ 小時候彈珠堂 ★', titleX, titleY);
+  ctx.strokeText('★ 彈珠任務 ★', titleX, titleY);
   const titleGrad = ctx.createLinearGradient(0, titleY - 40, 0, titleY + 40);
   titleGrad.addColorStop(0, '#ffe47a');
   titleGrad.addColorStop(0.5, '#ff9f1c');
   titleGrad.addColorStop(1, '#e63946');
   ctx.fillStyle = titleGrad;
-  ctx.fillText('★ 小時候彈珠堂 ★', titleX, titleY);
+  ctx.fillText('★ 彈珠任務 ★', titleX, titleY);
   ctx.restore();
 
   // 5. 右側發射滑道塗裝與實體力道標尺
@@ -319,7 +319,7 @@ export function createTicketTexture(): THREE.CanvasTexture {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '900 30px "Microsoft JhengHei", sans-serif';
-  ctx.fillText('★ 小時候彈珠堂 ★', w / 2, 92);
+  ctx.fillText('★ 彈珠任務 ★', w / 2, 92);
 
   ctx.fillStyle = '#c8231a';
   ctx.fillRect(54, 134, w - 108, 128);
@@ -350,7 +350,7 @@ export function createTicketTexture(): THREE.CanvasTexture {
 
   ctx.fillStyle = '#7a3b14';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('CHILDHOOD PINBALL • 1 PT', w / 2, 486);
+  ctx.fillText('PINBALL QUEST • 1 PT', w / 2, 486);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
