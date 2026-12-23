@@ -97,7 +97,6 @@ const btnNudgeRight = document.getElementById('btn-nudge-right') as HTMLButtonEl
 
 const updateBanner = document.getElementById('update-banner')!;
 const btnApplyUpdate = document.getElementById('btn-apply-update') as HTMLButtonElement;
-const btnDismissUpdate = document.getElementById('btn-dismiss-update') as HTMLButtonElement;
 
 // 3. 遊戲狀態
 let marbles = 1000;
@@ -691,10 +690,6 @@ btnApplyUpdate.addEventListener('click', () => {
   btnApplyUpdate.disabled = true;
   btnApplyUpdate.textContent = '更新中...';
   pendingApplyUpdate();
-});
-
-btnDismissUpdate.addEventListener('click', () => {
-  updateBanner.classList.add('hidden');
 });
 
 initPwaUpdater({

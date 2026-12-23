@@ -452,7 +452,7 @@ body,
   z-index: 30;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 6px 8px 6px 14px;
   border-radius: 999px;
   background: rgba(28, 15, 10, 0.94);
@@ -496,23 +496,6 @@ body,
 
 .update-apply-btn:active {
   transform: scale(0.95);
-}
-
-.update-close-btn {
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 244, 214, 0.78);
-  font-size: 12px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-
-.update-close-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
 }
 
 /* 行動裝置與窄視窗專屬精簡排版 */
