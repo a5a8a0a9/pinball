@@ -193,12 +193,13 @@ function syncHud(): void {
     pinballScene.updateLedDisplay(activeSpec?.multiplier ?? null, currentBet, false);
   }
 
-  // 尚未投入彈珠（且漏斗無珠、非飛行中）時，點亮上方黃色漏斗 Highlight 與鮮紅燕尾箭頭
-  pinballScene.setFeedPromptActive(totalCommitted === 0 && !ballInFlight);
-
-  // 已投珠但尚未按左下「START / 開始」抽倍率時，讓左下街機大紅鈕閃爍呼吸提示！
-  const startBtnReady = totalCommitted > 0 && !activeSpec && !isRolling && !ballInFlight;
+  // 第一步：本局尚未按左下「START / 開始」抽倍率時，讓左下街機大紅鈕閃爍呼吸提示！
+  const hasMultiplierReady = activeSpec !== null;
+  const startBtnReady = !hasMultiplierReady && !isRolling && !ballInFlight;
   pinballScene.setStartButtonReady(startBtnReady);
+
+  // 第二步：按完 START 抽定倍率後、尚未投入任何彈珠前，才點亮右上方黃色漏斗 Highlight 與鮮紅燕尾箭頭！
+  pinballScene.setFeedPromptActive(hasMultiplierReady && totalCommitted === 0 && !ballInFlight);
 
   // 滾球中顯示兩側極簡圓形拍框鈕
   const canNudgeNow = ballInFlight && nudgesUsedThisRound < MAX_NUDGES_PER_ROUND;
@@ -214,12 +215,21 @@ function startRandomMultiplierRoll(): void {
   rollingTimer = 0;
 }
 
-/** 將 1 顆鋼珠倒入右上方黃色漏斗槽（會先累積在漏斗中，再由底端入珠洞一顆顆慢慢吞入機台） */
+/** 將 1 顆鋼珠倒入右上方黃色漏斗槽（必須先按左下 START 抽出倍率後才可投珠） */
 function pourOneMarbleIntoFunnel(): boolean {
   audio.unlock();
 
   const ballInFlight = physics.ball.phase === 'launching' || physics.ball.phase === 'playing';
   if (ballInFlight) return false;
+
+  // 尚未按 START 抽定倍率前不允許投珠
+  if (currentRound.spec === null) {
+    stopHoldTopFeed();
+    if (rollingStepsLeft === 0) {
+      showToast('請先按左下「START」開始', 'info', 1300);
+    }
+    return false;
+  }
 
   if (marbles <= 0) {
     stopHoldTopFeed();
@@ -273,7 +283,7 @@ function swallowOneFromFunnel(): void {
   syncHud();
 }
 
-/** 按下左下方 3D 實體「START / 開始」街機大按鈕 → 隨機抽出並鎖定本局倍率與 12 洞亮燈！ */
+/** 第一步：按下左下方 3D 實體「START / 開始」街機大按鈕 → 隨機抽出本局倍率與 12 洞亮燈，解鎖上方投珠！ */
 function handlePressStartButton(): void {
   audio.unlock();
   pinballScene.triggerStartButtonPress();
@@ -282,15 +292,13 @@ function handlePressStartButton(): void {
   const ballInFlight = physics.ball.phase === 'launching' || physics.ball.phase === 'playing';
   if (ballInFlight) return;
 
-  if (currentBet + funnelBufferCount <= 0) {
-    pinballScene.flashTopFeed();
-    showToast('請先投入彈珠', 'info', 1200);
+  // 本局已經抽出倍率或正在跑燈時，不重複重抽（鎖定本局倍率）
+  if (currentRound.spec !== null || rollingStepsLeft > 0) {
     return;
   }
 
-  // 倍率已經抽出或正在抽時，不重複重抽（維持鎖定倍率可加碼的規則）
-  if (currentRound.spec !== null || rollingStepsLeft > 0) {
-    return;
+  if (physics.ball.phase === 'settled') {
+    physics.clearBall();
   }
 
   startRandomMultiplierRoll();
@@ -447,9 +455,13 @@ domCanvas.addEventListener('pointerdown', (e) => {
     }
   }
 
-  // D. 從中央加大彈珠盒拖曳鋼珠到上方投珠口
+  // D. 從中央加大彈珠盒拖曳鋼珠到上方投珠口（須先按 START 抽定倍率）
   if (pinballScene.hitTestMarbleTray(e.clientX, e.clientY)) {
-    if (!ballInFlightNow && marbles > 0 && currentBet < MAX_BET_MARBLES) {
+    if (currentRound.spec === null && rollingStepsLeft === 0 && !ballInFlightNow) {
+      showToast('請先按左下「START」開始', 'info', 1300);
+      return;
+    }
+    if (!ballInFlightNow && currentRound.spec !== null && marbles > 0 && currentBet + funnelBufferCount < MAX_BET_MARBLES) {
       isDraggingMarble = true;
       dragMarbleGhost.classList.remove('hidden');
       dragMarbleGhost.style.left = `${e.clientX}px`;
@@ -461,14 +473,13 @@ domCanvas.addEventListener('pointerdown', (e) => {
   // E. 拖曳右下大紅球拉桿蓄力
   if (!pinballScene.hitTestPlunger(e.clientX, e.clientY)) return;
 
-  if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
-    pinballScene.flashTopFeed();
+  if (currentRound.spec === null && rollingStepsLeft === 0) {
+    showToast('請先按左下「START」開始', 'info', 1300);
     return;
   }
 
-  // 必須先按左下「START / 開始」抽定倍率才能發射（避免未亮燈白打）
-  if (currentRound.spec === null && rollingStepsLeft === 0) {
-    showToast('請先按左下「START」抽倍率', 'info', 1400);
+  if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
+    pinballScene.flashTopFeed();
     return;
   }
 
@@ -605,12 +616,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     audio.unlock();
-    if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
-      pinballScene.flashTopFeed();
+    if (currentRound.spec === null && rollingStepsLeft === 0) {
+      showToast('請先按左下「START」開始', 'info', 1300);
       return;
     }
-    if (currentRound.spec === null && rollingStepsLeft === 0) {
-      showToast('請先按左下「START」抽倍率', 'info', 1400);
+    if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
+      pinballScene.flashTopFeed();
       return;
     }
     if (physics.ball.phase === 'ready' || physics.ball.phase === 'dropping') {
