@@ -280,6 +280,12 @@ export class PinballScene {
     this.boardGroup.add(this.ballShadow);
   }
 
+  /** 預編譯所有 WebGL Shader 並先渲染一幀，確保 Loading 淡出時畫面 100% 就緒無卡頓閃屏 */
+  warmup(): void {
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
+  }
+
   private updateCameraForAspect(aspect: number): void {
     // 依 FOV 精準計算桌機橫屏與行動裝置直立螢幕皆能完整框住整台機台（含頂部狀態列安全留白）
     const vFovRad = (this.camera.fov * Math.PI) / 180;

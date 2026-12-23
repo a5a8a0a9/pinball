@@ -11,6 +11,62 @@ import {
 } from './game/rules';
 import { PinballScene } from './game/scene';
 
+// 0. 全面封鎖選取文字、長按右鍵選單、雙指縮放與雙擊縮放（相容桌機 + iOS Safari + Android Chrome）
+document.addEventListener('selectstart', (e) => e.preventDefault());
+document.addEventListener('dragstart', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// iOS Safari 雙指手勢縮放封鎖
+const preventGesture = (e: Event) => e.preventDefault();
+document.addEventListener('gesturestart', preventGesture, { passive: false });
+document.addEventListener('gesturechange', preventGesture, { passive: false });
+document.addEventListener('gestureend', preventGesture, { passive: false });
+
+// 行動裝置多指捏合縮放與雙擊放大封鎖
+let lastTouchEndAt = 0;
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+document.addEventListener(
+  'touchend',
+  (e) => {
+    const now = performance.now();
+    const target = e.target as HTMLElement | null;
+    const isButton = Boolean(target && target.closest('button'));
+    if (!isButton && now - lastTouchEndAt <= 300) {
+      e.preventDefault();
+    }
+    lastTouchEndAt = now;
+  },
+  { passive: false }
+);
+
+// 桌機 Ctrl / Cmd + 滾輪縮放封鎖
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+
 // 1. 初始化經典 12 洞幾何、480Hz 物理、音效與 2.5D 場景
 const lanes = buildLanes();
 const pins = buildPins(lanes);
@@ -632,4 +688,17 @@ if ('serviceWorker' in navigator) {
 }
 
 syncHud();
+// 先預編譯 Shader 並完成首幀渲染，再優雅淡出 Loading 過場畫面
+pinballScene.warmup();
+
+const loadingScreen = document.getElementById('loading-screen');
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    if (loadingScreen) {
+      loadingScreen.classList.add('is-loaded');
+      window.setTimeout(() => loadingScreen.remove(), 420);
+    }
+  });
+});
+
 requestAnimationFrame(animate);

@@ -12,6 +12,10 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -24,6 +28,86 @@ body,
   background: var(--bg-dark);
   color: var(--cream);
   font-family: 'Microsoft JhengHei', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+/* Loading 過場動畫元件 */
+.loader-emblem {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+}
+
+.loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 209, 102, 0.22);
+  border-top-color: #ffd166;
+  border-right-color: #e63946;
+  animation: loaderSpin 0.9s linear infinite;
+}
+
+.loader-marble {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #dce4ee 30%, #8695a8 72%, #343d4a 100%);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(255, 209, 102, 0.35);
+  animation: loaderBounce 0.75s ease-in-out infinite alternate;
+}
+
+.loader-title {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #ffd166;
+  text-shadow: 0 2px 12px rgba(230, 57, 70, 0.5);
+}
+
+.loader-bar {
+  width: 156px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.16);
+  overflow: hidden;
+}
+
+.loader-bar-fill {
+  width: 48%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e63946, #ffd166);
+  animation: loaderSlide 0.95s ease-in-out infinite;
+}
+
+@keyframes loaderSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loaderBounce {
+  from {
+    transform: translateY(3px) scale(0.95);
+  }
+  to {
+    transform: translateY(-4px) scale(1.04);
+  }
+}
+
+@keyframes loaderSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
 }
 
 #canvas-container {
