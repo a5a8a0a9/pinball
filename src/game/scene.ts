@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BoardFaceOverlay, FaceMood } from './boardFace';
 import { BOARD, LaneDef, PinDef } from './config';
 import { BallState } from './physics';
 import { RoundConfig } from './rules';
@@ -40,6 +41,9 @@ export class PinballScene {
 
   private container: HTMLElement;
   private boardGroup: THREE.Group;
+
+  // 檯面背景中央會跟著彈珠轉眼的復古線條臉龐
+  private boardFace: BoardFaceOverlay;
 
   // 主鋼珠與貼地陰影
   private ballMesh: THREE.Mesh;
@@ -240,6 +244,12 @@ export class PinballScene {
     });
 
     this.buildCabinet(woodTex, playfieldTex, lanes);
+
+    // 主遊戲區中央線條臉龐（位於鐵釘與鋼珠下方，眼球即時追蹤彈珠）
+    const playCenterX = (-BOARD.halfWidth + BOARD.shooterWallX) * 0.5;
+    this.boardFace = new BoardFaceOverlay(playCenterX, -0.55);
+    this.boardGroup.add(this.boardFace.mesh);
+
     this.buildPinsAndBumpers(pins);
     this.oneWayGateMesh = this.buildOneWayGate();
 
@@ -1382,6 +1392,11 @@ export class PinballScene {
     this.isFeedPromptActive = active;
   }
 
+  /** 切換彈珠檯背景臉龐的情緒反應（興奮／爆擊／難過／拍打驚嚇等） */
+  setFaceMood(mood: FaceMood, duration = 0): void {
+    this.boardFace.setMood(mood, duration);
+  }
+
   triggerBumperHit(pinIndex: number): void {
     const vis = this.bumperVisuals.get(pinIndex);
     if (vis) vis.hitAnim = 1.0;
@@ -1626,6 +1641,23 @@ export class PinballScene {
         this.gateSwing = Math.max(this.gateSwing, 0.9);
       }
     }
+
+    // 1b. 更新檯面背景線條臉龐（眼球即時跟著鋼珠／漏斗累積珠／蓄力拉桿轉動！）
+    const ballActive = ball.phase !== 'idle' && ball.phase !== 'settled';
+    let lookTarget: { x: number; y: number } | null = null;
+    if (ballActive) {
+      lookTarget = { x: ball.x, y: ball.y };
+    } else if (this.funnelMarbleCount > 0) {
+      lookTarget = { x: BOARD.topFeedX, y: BOARD.topFeedY };
+    } else if (ball.phase === 'settled') {
+      lookTarget = { x: ball.x, y: ball.y };
+    }
+    this.boardFace.update(dt, {
+      lookTarget,
+      isChargingPlunger: plungerVisualPull > 0.12 && ball.phase === 'ready',
+      plungerPull: plungerVisualPull,
+      ballActive
+    });
 
     // 2. 拉桿與 3D 螺旋彈簧壓縮
     const offset = plungerVisualPull * BOARD.plungerMaxPull;

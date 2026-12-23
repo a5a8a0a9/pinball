@@ -334,6 +334,7 @@ function handleRoundSettled(laneIndex: number): void {
 
   if (result.won) {
     pinballScene.triggerLaneCelebration(laneIndex);
+    pinballScene.setFaceMood(result.isHighRiskWin ? 'jackpot' : 'excited', 3.4);
     audio.playWinFanfare(result.isHighRiskWin);
 
     marblePayoutQueue += result.rewardCount;
@@ -345,6 +346,7 @@ function handleRoundSettled(laneIndex: number): void {
       2200
     );
   } else {
+    pinballScene.setFaceMood('sad', 2.8);
     audio.playLoseTone();
   }
 
@@ -372,6 +374,7 @@ function handleNudgeCabinet(dirX: number, dirY = 0.65): void {
   nudgeCooldown = 0.34;
   audio.playCabinetSlap();
   pinballScene.triggerCabinetShake(dirX, dirY);
+  pinballScene.setFaceMood('shocked', 0.45);
   syncHud();
 }
 

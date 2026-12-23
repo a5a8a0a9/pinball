@@ -75,19 +75,19 @@ export function createPlayfieldTexture(lanes: LaneDef[]): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  // 3. 復古徽章圓環
+  // 3. 淡淡的復古圓形底紋（保留空間給中央線條臉龐互動插畫）
   ctx.save();
-  ctx.strokeStyle = 'rgba(182, 34, 24, 0.35)';
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(182, 34, 24, 0.14)';
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(cx, cy, 370, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 410, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(212, 138, 22, 0.45)';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(212, 138, 22, 0.18)';
+  ctx.lineWidth = 3;
   ctx.setLineDash([16, 12]);
   ctx.beginPath();
-  ctx.arc(cx, cy, 398, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 438, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
