@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>小時候彈珠堂</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#140b08" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="小時候彈珠堂" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container"></div>
+
+      <!-- 手拖鋼珠時跟隨指標的高光實體鋼珠 -->
+      <div id="drag-marble-ghost" class="drag-marble-ghost hidden"></div>
+
+      <!-- 頂部單排響應式資訊列（所有右側資訊移至上方，桌機與手機皆不遮擋機台） -->
+      <header class="top-bar">
+        <div class="brand">
+          <h1>小時候彈珠堂</h1>
+        </div>
+
+        <div class="top-stats">
+          <div class="stat-pill marbles" title="手邊彈珠">
+            <span class="stat-icon marble-mini"></span>
+            <span id="ui-marbles" class="stat-val">1000</span>
+          </div>
+          <div class="stat-pill bet" title="當局倍率與投入顆數">
+            <span id="ui-mult" class="mult-tag">--</span>
+            <span class="stat-sep">·</span>
+            <span id="ui-bet" class="stat-val">0</span>
+          </div>
+          <div class="stat-pill tickets" title="累計彩票">
+            <span class="stat-icon">🎟️</span>
+            <span id="ui-tickets" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-sound" class="icon-btn" type="button" title="切換音效">🔊</button>
+          <button id="btn-refill" class="pill-btn" type="button" title="購買 500 顆彈珠">🪙 +500</button>
+        </div>
+      </header>
+
+      <!-- 極簡單行即時動態浮標（只在關鍵事件短暫出現） -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+
+      <!-- 滾球中兩側極簡圓形拍框鈕（無文字） -->
+      <button id="btn-nudge-left" class="nudge-btn nudge-left hidden" type="button" aria-label="拍左框">
+        👋
+      </button>
+      <button id="btn-nudge-right" class="nudge-btn nudge-right hidden" type="button" aria-label="拍右框">
+        👋
+      </button>
+
+      <!-- 極薄純視覺拉桿力道條（平時淡出，拉動拉桿時自動亮顯） -->
+      <div id="power-bar" class="power-bar">
+        <div id="power-fill" class="power-fill"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
