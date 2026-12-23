@@ -6,6 +6,7 @@ import { RoundConfig } from './rules';
 import {
   createPlayfieldTexture,
   createSingleLedPanel,
+  createStartPlateTexture,
   createTicketTexture,
   createWoodTexture,
   drawSingleLedPanel,
@@ -51,7 +52,7 @@ export class PinballScene {
   private oneWayGateMesh: THREE.Mesh;
   private gateSwing = 0;
 
-  // 機台上方（還原原本順序）：[左] 倍率 LED、[中] 投入顆數 LED、[右] 實體投珠洞口 + Highlight 光環 + 鮮紅燕尾箭頭
+  // 機台上方（還原原本順序）：[左] 倍率 LED、[中] 投入顆數 LED、[右] 黃色漏斗投珠槽 + 累積彈珠 + Highlight 光環 + 鮮紅燕尾箭頭
   private multLedPanel: SingleLedPanel;
   private betLedPanel: SingleLedPanel;
   private topFeedHitbox: THREE.Mesh;
@@ -61,9 +62,22 @@ export class PinballScene {
   private topFeedArrowMesh: THREE.Mesh;
   private topFeedLampMat: THREE.MeshStandardMaterial;
   private topFeedWorldAnchor: THREE.Object3D;
+  private funnelMarbles: THREE.Mesh[] = [];
+  private funnelMarbleCount = 0;
+  private funnelSwallowAnim = 0;
   private topFeedFlash = 0;
   private isTopFeedHovered = false;
   private isFeedPromptActive = true;
+
+  // 左下方 3D 實體「START / 開始」街機按鈕（觸發隨機倍率抽取）
+  private startBtnCapMesh!: THREE.Mesh;
+  private startBtnCapMat!: THREE.MeshStandardMaterial;
+  private startBtnRingMat!: THREE.MeshBasicMaterial;
+  private startBtnRingMesh!: THREE.Mesh;
+  private startBtnHitbox!: THREE.Mesh;
+  private isStartBtnHovered = false;
+  private isStartBtnReady = false;
+  private startBtnPressAnim = 0;
 
   // 拉桿與實體壓縮彈簧
   private plungerRodGroup: THREE.Group;
@@ -237,6 +251,8 @@ export class PinballScene {
     this.topFeedArrowMesh = topBuilt.arrowMesh;
     this.topFeedLampMat = topBuilt.lampMat;
     this.topFeedWorldAnchor = topBuilt.anchor;
+
+    this.buildStartArcadeButton();
 
     const plungerBuilt = this.buildPlunger();
     this.plungerRodGroup = plungerBuilt.rodGroup;
@@ -543,42 +559,142 @@ export class PinballScene {
     betLedPlane.position.set(-0.05, BOARD.halfHeight + 1.52, 1.4);
     this.boardGroup.add(betLedPlane);
 
-    // 4. [右] 實體上方投珠洞口（含高亮外擴光圈＋鮮紅色燕尾箭頭動態指向）
+    // 4. [右] 實機同款「復古黃色漏斗投珠槽」（寬大敞口集珠漏斗＋底端入珠洞＋累積彈珠顯示）
     const feedGroup = new THREE.Group();
     feedGroup.position.set(BOARD.topFeedX, BOARD.topFeedY, 1.38);
     this.boardGroup.add(feedGroup);
 
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xd4a038,
-      metalness: 0.86,
-      roughness: 0.22
+    const yellowHopperMat = new THREE.MeshStandardMaterial({
+      color: 0xf4b626,
+      roughness: 0.36,
+      metalness: 0.08
     });
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.78, 0.46, 26), brassMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.z = 0.15;
-    collar.castShadow = true;
-    feedGroup.add(collar);
+    const yellowInnerMat = new THREE.MeshStandardMaterial({
+      color: 0xd99614,
+      roughness: 0.44,
+      metalness: 0.06
+    });
+
+    // 漏斗長方形底座背板
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.55, 0.2), yellowHopperMat);
+    backPlate.position.set(0, 0.12, 0.04);
+    backPlate.castShadow = true;
+    backPlate.receiveShadow = true;
+    feedGroup.add(backPlate);
+
+    // 漏斗左／右／上三側加高圍牆，形成敞口漏斗槽
+    const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.25, 0.72), yellowHopperMat);
+    leftSide.position.set(-1.08, 0.25, 0.4);
+    leftSide.castShadow = true;
+    feedGroup.add(leftSide);
+
+    const rightSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.25, 0.72), yellowHopperMat);
+    rightSide.position.set(1.08, 0.25, 0.4);
+    rightSide.castShadow = true;
+    feedGroup.add(rightSide);
+
+    const topLip = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.18, 0.72), yellowHopperMat);
+    topLip.position.set(0, 1.32, 0.4);
+    topLip.castShadow = true;
+    feedGroup.add(topLip);
+
+    // 漏斗內左右兩塊 V 形導流斜板，把累積在上方漏斗槽的彈珠自然導向底端圓洞！
+    const leftSlope = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.16, 0.62), yellowInnerMat);
+    leftSlope.position.set(-0.62, -0.36, 0.38);
+    leftSlope.rotation.z = -0.52;
+    feedGroup.add(leftSlope);
+
+    const rightSlope = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.16, 0.62), yellowInnerMat);
+    rightSlope.position.set(0.62, -0.36, 0.38);
+    rightSlope.rotation.z = 0.52;
+    feedGroup.add(rightSlope);
+
+    // 漏斗前上方的經典橫向半罩擋板（仿照片黃色漏斗上半部造型，防止整把倒珠彈飛）
+    const frontHood = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.52, 0.14), yellowHopperMat);
+    frontHood.position.set(0, 0.96, 0.74);
+    frontHood.rotation.x = 0.28;
+    frontHood.castShadow = true;
+    feedGroup.add(frontHood);
+
+    // 底端收口圓形入珠黑洞（位於漏斗最下方中央 y = -0.66）
+    const holeY = -0.66;
+    const holeCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.58, 0.5, 0.36, 24),
+      yellowHopperMat
+    );
+    holeCollar.rotation.x = Math.PI / 2;
+    holeCollar.position.set(0, holeY, 0.2);
+    feedGroup.add(holeCollar);
 
     const hole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.58, 0.48, 0.5, 22),
+      new THREE.CylinderGeometry(0.42, 0.36, 0.42, 22),
       new THREE.MeshBasicMaterial({ color: 0x050303 })
     );
     hole.rotation.x = Math.PI / 2;
-    hole.position.z = 0.17;
+    hole.position.set(0, holeY, 0.22);
     feedGroup.add(hole);
 
-    // 洞口高光提示主光環
+    // 漏斗內累積鋼珠預置槽位（由底端洞口往上方寬槽逐層堆疊，最多同時視覺顯示 28 顆！）
+    const funnelSlots: Array<[number, number, number]> = [
+      // 最底層靠近入珠洞口（最先被吞進洞裡）
+      [0.0, -0.42, 0.36],
+      [-0.38, -0.05, 0.36],
+      [0.05, -0.02, 0.36],
+      [0.44, -0.04, 0.36],
+      // 中下層
+      [-0.68, 0.32, 0.36],
+      [-0.24, 0.34, 0.36],
+      [0.22, 0.35, 0.36],
+      [0.66, 0.32, 0.36],
+      // 中上層
+      [-0.72, 0.7, 0.36],
+      [-0.28, 0.72, 0.36],
+      [0.18, 0.72, 0.36],
+      [0.64, 0.7, 0.36],
+      // 最上層靠頂緣
+      [-0.62, 1.02, 0.36],
+      [-0.18, 1.04, 0.36],
+      [0.26, 1.03, 0.36],
+      [0.68, 1.0, 0.36],
+      // 第二層疊高（整把倒珠滿出來時的立體堆積感！）
+      [-0.18, 0.14, 0.62],
+      [0.22, 0.16, 0.62],
+      [-0.5, 0.48, 0.62],
+      [-0.04, 0.5, 0.62],
+      [0.42, 0.48, 0.62],
+      [-0.48, 0.84, 0.62],
+      [0.0, 0.86, 0.62],
+      [0.46, 0.84, 0.62],
+      // 第三層頂堆
+      [-0.22, 0.36, 0.84],
+      [0.2, 0.38, 0.84],
+      [-0.18, 0.7, 0.84],
+      [0.22, 0.7, 0.84]
+    ];
+    for (const [sx, sy, sz] of funnelSlots) {
+      const m = new THREE.Mesh(this.ballGeo, this.ballMat);
+      m.position.set(sx, sy, sz);
+      m.userData.baseX = sx;
+      m.userData.baseY = sy;
+      m.userData.baseZ = sz;
+      m.castShadow = true;
+      m.visible = false;
+      feedGroup.add(m);
+      this.funnelMarbles.push(m);
+    }
+
+    // 漏斗口高光提示外框光環
     const ringMat = new THREE.MeshStandardMaterial({
       color: 0xfacc15,
       emissive: 0xfacc15,
       emissiveIntensity: 1.2,
       roughness: 0.18
     });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.095, 14, 32), ringMat);
-    ring.position.z = 0.41;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 14, 32), ringMat);
+    ring.position.set(0, holeY, 0.44);
     feedGroup.add(ring);
 
-    // 未投珠時持續外擴淡出的 Highlight 光暈波紋環
+    // 未投珠時持續外擴淡出的 Highlight 光暈波紋環（圍繞漏斗中央）
     const pulseRingMat = new THREE.MeshBasicMaterial({
       color: 0xffd166,
       transparent: true,
@@ -586,16 +702,16 @@ export class PinballScene {
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.24, 36), pulseRingMat);
-    pulseRing.position.z = 0.44;
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.42, 36), pulseRingMat);
+    pulseRing.position.set(0, 0.12, 0.48);
     feedGroup.add(pulseRing);
 
-    // 鮮紅色內凹燕尾三角形箭頭（仿附圖 1 造型），懸浮於投珠口右側並朝左動態指向洞口！
+    // 鮮紅色內凹燕尾三角形箭頭（仿附圖 1 造型），懸浮於黃色漏斗右側並朝左動態指向！
     const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 0.72); // 銳利箭尖
-    arrowShape.lineTo(0.56, -0.58); // 右尾翼
-    arrowShape.lineTo(0, -0.18); // 底部內凹 V 點
-    arrowShape.lineTo(-0.56, -0.58); // 左尾翼
+    arrowShape.moveTo(0, 0.72);
+    arrowShape.lineTo(0.56, -0.58);
+    arrowShape.lineTo(0, -0.18);
+    arrowShape.lineTo(-0.56, -0.58);
     arrowShape.closePath();
 
     const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, {
@@ -614,9 +730,8 @@ export class PinballScene {
       metalness: 0.08
     });
     const arrowMesh = new THREE.Mesh(arrowGeo, arrowMat);
-    // 旋轉 +90° 讓箭尖朝左 (-X) 精準指向投珠口中心
     arrowMesh.rotation.z = Math.PI / 2;
-    arrowMesh.position.set(2.05, 0, 0.56);
+    arrowMesh.position.set(2.15, 0.12, 0.62);
     arrowMesh.castShadow = true;
     feedGroup.add(arrowMesh);
 
@@ -626,29 +741,29 @@ export class PinballScene {
       emissiveIntensity: 0.5,
       roughness: 0.2
     });
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), lampMat);
-    lamp.position.set(-1.18, 0.62, 0.22);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), lampMat);
+    lamp.position.set(-1.35, 0.75, 0.24);
     feedGroup.add(lamp);
 
-    // 加寬透明點擊／長按／拖放感應熱區（涵蓋洞口與箭頭周圍，點哪都順手）
+    // 加寬透明點擊／長按／拖放感應熱區（涵蓋整個黃色漏斗槽與箭頭區）
     const hitbox = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 2.9, 2.4),
+      new THREE.BoxGeometry(4.6, 3.4, 2.6),
       new THREE.MeshBasicMaterial({
         transparent: true,
         opacity: 0,
         depthWrite: false
       })
     );
-    hitbox.position.set(0.45, 0, 0.4);
+    hitbox.position.set(0.4, 0.15, 0.45);
     feedGroup.add(hitbox);
 
     const anchor = new THREE.Object3D();
-    anchor.position.set(0, 0.95, 0.65);
+    anchor.position.set(0, 1.05, 0.65);
     feedGroup.add(anchor);
 
-    // 5. 透明斜向入珠滑槽（從上方右側投珠口優雅導入右側發射滑道入口）
+    // 5. 透明斜向入珠滑槽（從黃色漏斗底部圓洞導入右側發射滑道入口）
     const dx = BOARD.dropSpawnX - BOARD.topFeedX;
-    const dy = BOARD.dropSpawnY - BOARD.topFeedY;
+    const dy = BOARD.dropSpawnY - (BOARD.topFeedY + holeY);
     const chuteLen = Math.hypot(dx, dy);
     const chuteAngle = Math.atan2(dy, dx);
     const chuteMat = new THREE.MeshPhysicalMaterial({
@@ -664,13 +779,80 @@ export class PinballScene {
     );
     chuteTube.position.set(
       (BOARD.topFeedX + BOARD.dropSpawnX) * 0.5,
-      (BOARD.topFeedY + BOARD.dropSpawnY) * 0.5,
+      (BOARD.topFeedY + holeY + BOARD.dropSpawnY) * 0.5,
       0.76
     );
     chuteTube.rotation.z = chuteAngle - Math.PI / 2;
     this.boardGroup.add(chuteTube);
 
     return { hitbox, ringMat, pulseRing, pulseRingMat, arrowMesh, lampMat, anchor };
+  }
+
+  /** 建立左下方 3D 實體「START / 開始」街機紅橘圓按鈕（參考實機照片左下方） */
+  private buildStartArcadeButton(): void {
+    const btnGroup = new THREE.Group();
+    // 鑲嵌在機台左前下緣實木寬飾板上（左前出票機正上方，清楚好點）
+    btnGroup.position.set(-4.35, -BOARD.halfHeight - 0.62, 0.92);
+    this.boardGroup.add(btnGroup);
+
+    // 復古暖米黃「START / 開始」銘牌底板
+    const plateTex = createStartPlateTexture();
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(3.45, 1.32, 0.08),
+      new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.42, metalness: 0.05 })
+    );
+    plate.position.set(0.32, 0, 0.04);
+    plate.receiveShadow = true;
+    btnGroup.add(plate);
+
+    // 街機按鈕圓形外框底座（位於銘牌左側）
+    const bezel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.68, 0.22, 28),
+      new THREE.MeshStandardMaterial({ color: 0x2a1812, roughness: 0.35, metalness: 0.35 })
+    );
+    bezel.rotation.x = Math.PI / 2;
+    bezel.position.set(-0.62, 0, 0.14);
+    bezel.castShadow = true;
+    btnGroup.add(bezel);
+
+    // 亮面紅橘色圓形街機壓扣（會隨點擊真實下陷回彈！）
+    this.startBtnCapMat = new THREE.MeshStandardMaterial({
+      color: 0xe83316,
+      emissive: 0xc21e0a,
+      emissiveIntensity: 0.25,
+      roughness: 0.16,
+      metalness: 0.1
+    });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.53, 0.28, 28), this.startBtnCapMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(-0.62, 0, 0.28);
+    cap.userData.restZ = 0.28;
+    cap.castShadow = true;
+    btnGroup.add(cap);
+    this.startBtnCapMesh = cap;
+
+    // 投完珠等待按「開始」抽倍率時的外圍脈衝高亮光圈
+    this.startBtnRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffe066,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.86, 32), this.startBtnRingMat);
+    pulseRing.position.set(-0.62, 0, 0.24);
+    pulseRing.visible = false;
+    btnGroup.add(pulseRing);
+    this.startBtnRingMesh = pulseRing;
+
+    // 加寬透明點擊熱區（覆蓋整個 START / 開始銘牌與大紅鈕，手機手指一按就中！）
+    const hitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(3.9, 1.85, 1.4),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitbox.position.set(0.32, 0, 0.35);
+    btnGroup.add(hitbox);
+    this.startBtnHitbox = hitbox;
   }
 
   private buildPinsAndBumpers(pins: PinDef[]): void {
@@ -1132,20 +1314,44 @@ export class PinballScene {
     }
   }
 
-  /** 加碼投珠動畫：一顆銀亮鋼珠從上空掉進機台上方投珠漏斗 */
+  /** 同步黃色漏斗槽內目前累積等待進入洞口的鋼珠數（隨倒珠堆高、隨進洞慢慢變少） */
+  setFunnelMarbleCount(count: number, swallowedOne = false): void {
+    this.funnelMarbleCount = Math.max(0, count);
+    if (swallowedOne) {
+      this.funnelSwallowAnim = 1.0;
+    }
+    const visibleCount = Math.min(this.funnelMarbles.length, this.funnelMarbleCount);
+    for (let i = 0; i < this.funnelMarbles.length; i++) {
+      this.funnelMarbles[i].visible = i < visibleCount;
+    }
+  }
+
+  /** 控制左下方「START / 開始」按鈕是否進入待按呼吸發亮狀態 */
+  setStartButtonReady(ready: boolean): void {
+    this.isStartBtnReady = ready;
+  }
+
+  /** 觸發左下「START / 開始」大紅鈕真實下壓回彈動畫 */
+  triggerStartButtonPress(): void {
+    this.startBtnPressAnim = 1.0;
+  }
+
+  /** 加碼／倒珠動畫：一顆銀亮鋼珠落入黃色漏斗槽（或被漏斗底洞吞入） */
   spawnTopBonusFeedAnimation(): void {
     this.topFeedFlash = 1.0;
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
     mesh.castShadow = true;
-    mesh.position.set(BOARD.topFeedX, BOARD.topFeedY, 2.5);
+    const jitterX = (Math.random() - 0.5) * 1.1;
+    const jitterY = 0.1 + Math.random() * 0.7;
+    mesh.position.set(BOARD.topFeedX + jitterX, BOARD.topFeedY + jitterY, 2.7);
     this.boardGroup.add(mesh);
     this.flyingBalls.push({
       mesh,
       progress: 0,
       kind: 'top_bonus',
-      targetX: BOARD.topFeedX,
-      targetY: BOARD.topFeedY,
-      targetZ: 1.25
+      targetX: BOARD.topFeedX + jitterX * 0.65,
+      targetY: BOARD.topFeedY + jitterY * 0.7,
+      targetZ: 1.75
     });
   }
 
@@ -1357,16 +1563,26 @@ export class PinballScene {
     );
   }
 
+  /** 偵測是否點擊左下方 3D 實體「START / 開始」街機按鈕 */
+  hitTestStartButton(clientX: number, clientY: number): boolean {
+    this.setRayFromClient(clientX, clientY);
+    return (
+      this.raycaster.intersectObjects([this.startBtnHitbox, this.startBtnCapMesh], false).length > 0
+    );
+  }
+
   setInteractionStates(opts: {
     plungerHover: boolean;
     plungerDragging: boolean;
     topFeedHover: boolean;
+    startBtnHover: boolean;
     trayHover: boolean;
     ticketsHover: boolean;
     draggingMarble: boolean;
   }): void {
     this.isPlungerHovered = opts.plungerHover || opts.plungerDragging;
     this.isTopFeedHovered = opts.topFeedHover;
+    this.isStartBtnHovered = opts.startBtnHover;
     this.isTrayHovered = opts.trayHover;
     this.isTicketsHovered = opts.ticketsHover;
 
@@ -1374,7 +1590,7 @@ export class PinballScene {
       this.renderer.domElement.style.cursor = 'grabbing';
     } else if (opts.plungerHover || opts.trayHover) {
       this.renderer.domElement.style.cursor = 'grab';
-    } else if (opts.topFeedHover || opts.ticketsHover) {
+    } else if (opts.topFeedHover || opts.ticketsHover || opts.startBtnHover) {
       this.renderer.domElement.style.cursor = 'pointer';
     } else {
       this.renderer.domElement.style.cursor = 'default';
@@ -1441,10 +1657,10 @@ export class PinballScene {
       this.topFeedPulseRingMat.opacity = (1 - waveT) * 0.85;
 
       this.topFeedArrowMesh.visible = true;
-      // 箭頭沿 X 軸左右來回推進指向投珠口
+      // 箭頭沿 X 軸左右來回推進指向黃色漏斗
       const slide = Math.sin(this.elapsed * 6.8) * 0.34;
       const pop = 1 + Math.sin(this.elapsed * 6.8) * 0.07;
-      this.topFeedArrowMesh.position.set(2.05 + slide, 0, 0.58);
+      this.topFeedArrowMesh.position.set(2.15 + slide, 0.12, 0.62);
       this.topFeedArrowMesh.scale.set(pop, pop, 1);
     } else {
       // 已投珠或滾球中：收起箭頭與外擴波紋，保持低調綠環（hover 時微亮提示仍可加碼）
@@ -1454,6 +1670,47 @@ export class PinballScene {
       this.topFeedRingMat.emissive.setHex(this.isTopFeedHovered ? 0xfacc15 : 0x16a34a);
       this.topFeedRingMat.emissiveIntensity =
         (this.isTopFeedHovered ? 1.5 : 0.45) + this.topFeedFlash * 1.5;
+    }
+
+    // 3b. 黃色漏斗內累積鋼珠的微幅滾動下沉補位動畫（每次吞進 1 顆時整堆珠往下微微抖動一下！）
+    if (this.funnelSwallowAnim > 0) {
+      this.funnelSwallowAnim = Math.max(0, this.funnelSwallowAnim - dt * 7.5);
+    }
+    if (this.funnelMarbleCount > 0) {
+      const visibleCount = Math.min(this.funnelMarbles.length, this.funnelMarbleCount);
+      const dropJiggle = Math.sin(this.funnelSwallowAnim * Math.PI) * 0.11;
+      for (let i = 0; i < visibleCount; i++) {
+        const m = this.funnelMarbles[i];
+        const bx = m.userData.baseX as number;
+        const by = m.userData.baseY as number;
+        const bz = m.userData.baseZ as number;
+        const microRoll = Math.sin(this.elapsed * 9 + i * 1.7) * 0.015 * (0.3 + this.funnelSwallowAnim);
+        m.position.set(bx + microRoll, by - dropJiggle, bz);
+      }
+    }
+
+    // 3c. 左下方「START / 開始」街機紅橘大按鈕：待按發光脈衝＋真實下壓彈回！
+    if (this.startBtnPressAnim > 0) {
+      this.startBtnPressAnim = Math.max(0, this.startBtnPressAnim - dt * 6.5);
+    }
+    const restZ = this.startBtnCapMesh.userData.restZ as number;
+    const pressDepth = Math.sin(this.startBtnPressAnim * Math.PI) * 0.15;
+    this.startBtnCapMesh.position.z = restZ - pressDepth;
+
+    if (this.isStartBtnReady) {
+      const startPulse = 0.5 + 0.5 * Math.sin(this.elapsed * 7.5);
+      this.startBtnCapMat.emissive.setHex(0xff3b14);
+      this.startBtnCapMat.emissiveIntensity =
+        (this.isStartBtnHovered ? 1.65 : 0.85 + startPulse * 0.75);
+      this.startBtnRingMesh.visible = true;
+      const sWave = (this.elapsed * 1.25) % 1;
+      const sScale = 1 + sWave * 0.65;
+      this.startBtnRingMesh.scale.set(sScale, sScale, 1);
+      this.startBtnRingMat.opacity = (1 - sWave) * 0.85;
+    } else {
+      this.startBtnRingMesh.visible = false;
+      this.startBtnCapMat.emissive.setHex(0x8c1608);
+      this.startBtnCapMat.emissiveIntensity = this.isStartBtnHovered ? 0.65 : 0.22;
     }
 
     this.topFeedLampMat.emissiveIntensity = 0.4 + this.topFeedFlash * 2.4;

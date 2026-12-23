@@ -105,6 +105,10 @@ let totalTickets = 0;
 let collectedTickets = 0;
 let hangingTickets = 0;
 
+// 右上方黃色漏斗累積緩衝佇列（倒珠先堆在漏斗裡，再一顆顆慢慢吞進機台計數）
+let funnelBufferCount = 0;
+let funnelSwallowTimer = 0;
+
 let marblePayoutQueue = 0;
 let marblePayoutTimer = 0;
 let marblePayoutCount = 0;
@@ -172,6 +176,7 @@ function syncHud(): void {
   const activeSpec = currentRound.spec;
   const isRolling = rollingStepsLeft > 0;
   const ballInFlight = physics.ball.phase === 'launching' || physics.ball.phase === 'playing';
+  const totalCommitted = currentBet + funnelBufferCount;
 
   if (isRolling) {
     uiMult.textContent = '...';
@@ -188,8 +193,12 @@ function syncHud(): void {
     pinballScene.updateLedDisplay(activeSpec?.multiplier ?? null, currentBet, false);
   }
 
-  // 尚未投入彈珠（且非飛行中）時，點亮投珠口 Highlight 與鮮紅燕尾箭頭動態指向
-  pinballScene.setFeedPromptActive(currentBet === 0 && !ballInFlight);
+  // 尚未投入彈珠（且漏斗無珠、非飛行中）時，點亮上方黃色漏斗 Highlight 與鮮紅燕尾箭頭
+  pinballScene.setFeedPromptActive(totalCommitted === 0 && !ballInFlight);
+
+  // 已投珠但尚未按左下「START / 開始」抽倍率時，讓左下街機大紅鈕閃爍呼吸提示！
+  const startBtnReady = totalCommitted > 0 && !activeSpec && !isRolling && !ballInFlight;
+  pinballScene.setStartButtonReady(startBtnReady);
 
   // 滾球中顯示兩側極簡圓形拍框鈕
   const canNudgeNow = ballInFlight && nudgesUsedThisRound < MAX_NUDGES_PER_ROUND;
@@ -205,8 +214,8 @@ function startRandomMultiplierRoll(): void {
   rollingTimer = 0;
 }
 
-/** 投入 1 顆鋼珠至機台最上方中央投珠口 */
-function feedOneMarbleAtTop(): boolean {
+/** 將 1 顆鋼珠倒入右上方黃色漏斗槽（會先累積在漏斗中，再由底端入珠洞一顆顆慢慢吞入機台） */
+function pourOneMarbleIntoFunnel(): boolean {
   audio.unlock();
 
   const ballInFlight = physics.ball.phase === 'launching' || physics.ball.phase === 'playing';
@@ -218,39 +227,82 @@ function feedOneMarbleAtTop(): boolean {
     return false;
   }
 
-  if (currentBet >= MAX_BET_MARBLES) {
+  if (currentBet + funnelBufferCount >= MAX_BET_MARBLES) {
     stopHoldTopFeed();
     return false;
   }
 
-  const isFirstOfRound = currentBet === 0;
   if (physics.ball.phase === 'settled') {
     physics.clearBall();
   }
 
   marbles -= 1;
-  currentBet += 1;
+  funnelBufferCount += 1;
 
-  if (isFirstOfRound) {
-    physics.feedNewBallFromTop();
-    pinballScene.flashTopFeed();
-    audio.playTopFeedDrop(false);
-    startRandomMultiplierRoll();
-  } else {
-    pinballScene.spawnTopBonusFeedAnimation();
-    audio.playTopFeedDrop(true);
+  // 若漏斗原本是空的，稍微延遲 0.14s 後吞進第 1 顆，讓玩家清楚看到珠子掉進黃色漏斗並開始被吸進洞！
+  if (funnelBufferCount === 1) {
+    funnelSwallowTimer = 0.14;
   }
+
+  pinballScene.setFunnelMarbleCount(funnelBufferCount, false);
+  pinballScene.spawnTopBonusFeedAnimation();
+  audio.playFunnelPour();
 
   syncHud();
   return true;
 }
 
+/** 漏斗底端吞進 1 顆鋼珠進入機台感應計數（第 1 顆會同時沿透明斜槽滾入右側發射道上膛） */
+function swallowOneFromFunnel(): void {
+  if (funnelBufferCount <= 0) return;
+
+  const isFirstOfRound = currentBet === 0;
+  funnelBufferCount -= 1;
+  currentBet += 1;
+
+  pinballScene.setFunnelMarbleCount(funnelBufferCount, true);
+  pinballScene.flashTopFeed();
+
+  if (isFirstOfRound) {
+    physics.feedNewBallFromTop();
+    audio.playTopFeedDrop(false);
+  } else {
+    audio.playTopFeedDrop(true);
+  }
+
+  syncHud();
+}
+
+/** 按下左下方 3D 實體「START / 開始」街機大按鈕 → 隨機抽出並鎖定本局倍率與 12 洞亮燈！ */
+function handlePressStartButton(): void {
+  audio.unlock();
+  pinballScene.triggerStartButtonPress();
+  audio.playStartButtonClick();
+
+  const ballInFlight = physics.ball.phase === 'launching' || physics.ball.phase === 'playing';
+  if (ballInFlight) return;
+
+  if (currentBet + funnelBufferCount <= 0) {
+    pinballScene.flashTopFeed();
+    showToast('請先投入彈珠', 'info', 1200);
+    return;
+  }
+
+  // 倍率已經抽出或正在抽時，不重複重抽（維持鎖定倍率可加碼的規則）
+  if (currentRound.spec !== null || rollingStepsLeft > 0) {
+    return;
+  }
+
+  startRandomMultiplierRoll();
+  syncHud();
+}
+
 function startHoldTopFeed(): void {
   audio.unlock();
-  if (!feedOneMarbleAtTop()) return;
+  if (!pourOneMarbleIntoFunnel()) return;
   isHoldingTopFeed = true;
   holdFeedElapsed = 0;
-  holdFeedCooldown = 0.26;
+  holdFeedCooldown = 0.22;
 }
 
 function stopHoldTopFeed(): void {
@@ -262,6 +314,11 @@ function handleRoundSettled(laneIndex: number): void {
     currentRound = pendingRolledRound;
     pendingRolledRound = null;
     rollingStepsLeft = 0;
+  }
+  if (funnelBufferCount > 0) {
+    currentBet += funnelBufferCount;
+    funnelBufferCount = 0;
+    pinballScene.setFunnelMarbleCount(0, false);
   }
   stopHoldTopFeed();
 
@@ -358,9 +415,15 @@ const domCanvas = pinballScene.renderer.domElement;
 domCanvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
 
-  // A. 點擊／長按機台最上方中央黃銅投珠口
+  // A. 點擊／長按機台右上方黃色漏斗槽（倒入彈珠累積，慢慢進入機台）
   if (pinballScene.hitTestTopFeed(e.clientX, e.clientY)) {
     startHoldTopFeed();
+    return;
+  }
+
+  // A2. 點擊左下方 3D 實體「START / 開始」街機大紅按鈕 → 抽取隨機倍率！
+  if (pinballScene.hitTestStartButton(e.clientX, e.clientY)) {
+    handlePressStartButton();
     return;
   }
 
@@ -403,6 +466,12 @@ domCanvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  // 必須先按左下「START / 開始」抽定倍率才能發射（避免未亮燈白打）
+  if (currentRound.spec === null && rollingStepsLeft === 0) {
+    showToast('請先按左下「START」抽倍率', 'info', 1400);
+    return;
+  }
+
   if (physics.ball.phase !== 'ready' && physics.ball.phase !== 'dropping') return;
 
   isPointerDraggingPlunger = true;
@@ -417,6 +486,7 @@ domCanvas.addEventListener('pointerdown', (e) => {
     plungerHover: true,
     plungerDragging: true,
     topFeedHover: false,
+    startBtnHover: false,
     trayHover: false,
     ticketsHover: false,
     draggingMarble: false
@@ -432,6 +502,7 @@ window.addEventListener('pointermove', (e) => {
       plungerHover: false,
       plungerDragging: false,
       topFeedHover: overFeed,
+      startBtnHover: false,
       trayHover: false,
       ticketsHover: false,
       draggingMarble: true
@@ -455,15 +526,25 @@ window.addEventListener('pointermove', (e) => {
 
   const plungerHover = pinballScene.hitTestPlunger(e.clientX, e.clientY);
   const topFeedHover = !plungerHover && pinballScene.hitTestTopFeed(e.clientX, e.clientY);
+  const startBtnHover =
+    !plungerHover && !topFeedHover && pinballScene.hitTestStartButton(e.clientX, e.clientY);
   const ticketsHover =
-    !plungerHover && !topFeedHover && pinballScene.hitTestTickets(e.clientX, e.clientY);
+    !plungerHover &&
+    !topFeedHover &&
+    !startBtnHover &&
+    pinballScene.hitTestTickets(e.clientX, e.clientY);
   const trayHover =
-    !plungerHover && !topFeedHover && !ticketsHover && pinballScene.hitTestMarbleTray(e.clientX, e.clientY);
+    !plungerHover &&
+    !topFeedHover &&
+    !startBtnHover &&
+    !ticketsHover &&
+    pinballScene.hitTestMarbleTray(e.clientX, e.clientY);
 
   pinballScene.setInteractionStates({
     plungerHover,
     plungerDragging: false,
     topFeedHover,
+    startBtnHover,
     trayHover,
     ticketsHover,
     draggingMarble: false
@@ -478,13 +559,14 @@ function finishPointerInteraction(clientX: number, clientY: number): void {
     dragMarbleGhost.classList.add('hidden');
 
     if (pinballScene.hitTestTopFeed(clientX, clientY)) {
-      feedOneMarbleAtTop();
+      pourOneMarbleIntoFunnel();
     }
 
     pinballScene.setInteractionStates({
       plungerHover: false,
       plungerDragging: false,
       topFeedHover: false,
+      startBtnHover: false,
       trayHover: false,
       ticketsHover: false,
       draggingMarble: false
@@ -498,6 +580,7 @@ function finishPointerInteraction(clientX: number, clientY: number): void {
       plungerHover: false,
       plungerDragging: false,
       topFeedHover: false,
+      startBtnHover: false,
       trayHover: false,
       ticketsHover: false,
       draggingMarble: false
@@ -516,7 +599,7 @@ window.addEventListener('pointerup', (e) => finishPointerInteraction(e.clientX, 
 window.addEventListener('pointercancel', (e) => finishPointerInteraction(e.clientX, e.clientY));
 window.addEventListener('blur', () => stopHoldTopFeed());
 
-// 6. 鍵盤快捷（Space 拉桿 / B 長按連投 / T 收彩票 / 方向鍵或 WASD 拍機台）
+// 6. 鍵盤快捷（Space 拉桿 / B 長按連倒進漏斗 / Enter 或 S 按左下 START 抽倍率 / T 收彩票 / 方向鍵或 WASD 拍機台）
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space') {
@@ -526,13 +609,19 @@ window.addEventListener('keydown', (e) => {
       pinballScene.flashTopFeed();
       return;
     }
+    if (currentRound.spec === null && rollingStepsLeft === 0) {
+      showToast('請先按左下「START」抽倍率', 'info', 1400);
+      return;
+    }
     if (physics.ball.phase === 'ready' || physics.ball.phase === 'dropping') {
       isSpaceCharging = true;
       spacePull = 0;
       lastSpringTickPull = 0;
     }
-  } else if (e.key === 'b' || e.key === 'B' || e.key === 'Enter') {
+  } else if (e.key === 'b' || e.key === 'B') {
     startHoldTopFeed();
+  } else if (e.key === 'Enter' || e.key === 's' || e.key === 'S') {
+    handlePressStartButton();
   } else if (e.key === 't' || e.key === 'T') {
     handleCollectTickets();
   } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
@@ -557,7 +646,7 @@ window.addEventListener('keyup', (e) => {
       audio.playPlungerRelease(power);
       syncHud();
     }
-  } else if (e.key === 'b' || e.key === 'B' || e.key === 'Enter') {
+  } else if (e.key === 'b' || e.key === 'B') {
     stopHoldTopFeed();
   }
 });
@@ -576,15 +665,24 @@ function animate(now: number): void {
     nudgeCooldown = Math.max(0, nudgeCooldown - dt);
   }
 
-  // 長按連續投珠
+  // 長按連續把鋼珠倒進右上方黃色漏斗槽（堆滿漏斗！）
   if (isHoldingTopFeed) {
     holdFeedElapsed += dt;
     holdFeedCooldown -= dt;
     if (holdFeedCooldown <= 0) {
-      holdFeedCooldown = holdFeedElapsed > 1.0 ? 0.068 : 0.125;
-      if (!feedOneMarbleAtTop()) {
+      holdFeedCooldown = holdFeedElapsed > 0.7 ? 0.055 : 0.095;
+      if (!pourOneMarbleIntoFunnel()) {
         stopHoldTopFeed();
       }
+    }
+  }
+
+  // 黃色漏斗底端以真實機械節奏一顆一顆慢慢吞進機台，漏斗內鋼珠逐漸變少！
+  if (funnelBufferCount > 0) {
+    funnelSwallowTimer -= dt;
+    if (funnelSwallowTimer <= 0) {
+      funnelSwallowTimer = funnelBufferCount > 15 ? 0.11 : 0.175;
+      swallowOneFromFunnel();
     }
   }
 

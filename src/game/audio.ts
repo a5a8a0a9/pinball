@@ -122,6 +122,52 @@ export class PinballAudio {
     osc.stop(now + 0.07);
   }
 
+  /** 街機「START / 開始」大按鈕按下的清脆微動開關「喀嚓！」聲 */
+  playStartButtonClick(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 機械彈片短促雙擊
+    [0, 0.032].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(idx === 0 ? 920 : 1480, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 420 : 880, now + offset + 0.028);
+
+      gain.gain.setValueAtTime(idx === 0 ? 0.14 : 0.11, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.035);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.04);
+    });
+  }
+
+  /** 鋼珠倒入黃色漏斗槽的金屬清脆碰撞聲 */
+  playFunnelPour(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const base = 2100 + Math.random() * 550;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.65, now + 0.04);
+
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.052);
+  }
+
   /** 鋼珠從上方投珠口投入，通過微動感應開關的「咚—喀噠！」聲 */
   playTopFeedDrop(isAddBet = false): void {
     const ctx = this.ready();

@@ -181,6 +181,37 @@ export function createPlayfieldTexture(lanes: LaneDef[]): THREE.CanvasTexture {
   return tex;
 }
 
+/** 建立左下前飾板「START / 開始」復古銘牌貼圖 */
+export function createStartPlateTexture(): THREE.CanvasTexture {
+  const w = 360;
+  const h = 150;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f5e4bc';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#7c3214';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#2b1912';
+  ctx.font = '900 40px "Arial Black", sans-serif';
+  ctx.fillText('START', 165, 50);
+
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 42px "Microsoft JhengHei", sans-serif';
+  ctx.fillText('開 始', 168, 104);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** 建立單格復古 LED 數位看板（供機台上方左側「倍率」與右側「投入顆數」獨立顯示） */
 export interface SingleLedPanel {
   canvas: HTMLCanvasElement;
