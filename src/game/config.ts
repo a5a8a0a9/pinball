@@ -170,22 +170,7 @@ export function buildPins(lanes: LaneDef[]): PinDef[] {
     }
   }
 
-  // 4. 左右內牆貼壁半圓導流凸點（貼壁安裝，幾何上絕不形成夾住鋼珠的 V 字死角！）
-  const sideDeflectors: Array<[number, number]> = [
-    [playLeft + 0.04, 2.2],
-    [playLeft + 0.04, -0.6],
-    [playLeft + 0.04, -3.4],
-    [playLeft + 0.04, -5.8],
-    [playRight - 0.04, 2.2],
-    [playRight - 0.04, -0.6],
-    [playRight - 0.04, -3.4],
-    [playRight - 0.04, -5.8]
-  ];
-  for (const [x, y] of sideDeflectors) {
-    pins.push({ x, y, radius: 0.22, kind: 'nail', restitution: 0.68 });
-  }
-
-  // 5. 底部 12 球道隔板頂帽
+  // 4. 底部 12 球道隔板頂帽
   for (let i = 1; i < lanes.length; i++) {
     pins.push({
       x: lanes[i].xMin,
