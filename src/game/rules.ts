@@ -14,10 +14,10 @@ export interface MultiplierSpec {
  * 投入第一顆彈珠後隨機抽出並鎖定本局倍數與亮燈洞位，接著可繼續投珠加碼！
  */
 export const MULTIPLIER_TABLE: MultiplierSpec[] = [
-  { multiplier: 2, litCount: 5, weight: 32, label: '2倍', isHighRisk: false },
-  { multiplier: 4, litCount: 3, weight: 28, label: '4倍', isHighRisk: false },
-  { multiplier: 6, litCount: 2, weight: 20, label: '6倍', isHighRisk: true },
-  { multiplier: 8, litCount: 1, weight: 12, label: '8倍', isHighRisk: true },
+  { multiplier: 2, litCount: 6, weight: 32, label: '2倍', isHighRisk: false },
+  { multiplier: 4, litCount: 4, weight: 28, label: '4倍', isHighRisk: false },
+  { multiplier: 6, litCount: 3, weight: 20, label: '6倍', isHighRisk: true },
+  { multiplier: 8, litCount: 2, weight: 12, label: '8倍', isHighRisk: true },
   { multiplier: 10, litCount: 1, weight: 8, label: '10倍 特獎', isHighRisk: true }
 ];
 
