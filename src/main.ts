@@ -478,12 +478,17 @@ domCanvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
+  // 放入黃色漏斗的所有彈珠全部進入機台且主珠落定位之前，不可發射！
+  if (funnelBufferCount > 0 || physics.ball.phase === 'feeding' || physics.ball.phase === 'dropping') {
     pinballScene.flashTopFeed();
+    showToast('彈珠進入中，請稍候...', 'info', 1000);
     return;
   }
 
-  if (physics.ball.phase !== 'ready' && physics.ball.phase !== 'dropping') return;
+  if (physics.ball.phase !== 'ready') {
+    pinballScene.flashTopFeed();
+    return;
+  }
 
   isPointerDraggingPlunger = true;
   pointerStartY = e.clientY;
@@ -620,15 +625,18 @@ window.addEventListener('keydown', (e) => {
       showToast('請先按左下「START」開始', 'info', 1300);
       return;
     }
-    if (physics.ball.phase === 'idle' || physics.ball.phase === 'settled') {
+    if (funnelBufferCount > 0 || physics.ball.phase === 'feeding' || physics.ball.phase === 'dropping') {
+      pinballScene.flashTopFeed();
+      showToast('彈珠進入中，請稍候...', 'info', 1000);
+      return;
+    }
+    if (physics.ball.phase !== 'ready') {
       pinballScene.flashTopFeed();
       return;
     }
-    if (physics.ball.phase === 'ready' || physics.ball.phase === 'dropping') {
-      isSpaceCharging = true;
-      spacePull = 0;
-      lastSpringTickPull = 0;
-    }
+    isSpaceCharging = true;
+    spacePull = 0;
+    lastSpringTickPull = 0;
   } else if (e.key === 'b' || e.key === 'B') {
     startHoldTopFeed();
   } else if (e.key === 'Enter' || e.key === 's' || e.key === 'S') {
