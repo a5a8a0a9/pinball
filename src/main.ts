@@ -10,6 +10,7 @@ import {
   RoundConfig
 } from './game/rules';
 import { PinballScene } from './game/scene';
+import { initPwaUpdater } from './pwa/updater';
 
 // 0. 全面封鎖選取文字、長按右鍵選單、雙指縮放與雙擊縮放（相容桌機 + iOS Safari + Android Chrome）
 document.addEventListener('selectstart', (e) => e.preventDefault());
@@ -93,6 +94,10 @@ const btnRefill = document.getElementById('btn-refill') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
 const btnNudgeLeft = document.getElementById('btn-nudge-left') as HTMLButtonElement;
 const btnNudgeRight = document.getElementById('btn-nudge-right') as HTMLButtonElement;
+
+const updateBanner = document.getElementById('update-banner')!;
+const btnApplyUpdate = document.getElementById('btn-apply-update') as HTMLButtonElement;
+const btnDismissUpdate = document.getElementById('btn-dismiss-update') as HTMLButtonElement;
 
 // 3. 遊戲狀態
 let marbles = 1000;
@@ -678,14 +683,28 @@ function animate(now: number): void {
   pinballScene.update(dt, physics.ball, physics.plungerVisualPull);
 }
 
-// 8. 註冊 PWA Service Worker（相對路徑以相容 GitHub Pages 子路徑）
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js').catch(() => {
-      // 非 HTTPS 區網環境略過即可，不影響遊玩
-    });
-  });
-}
+// 8. 註冊 PWA Service Worker 與新版本自動偵測（不中斷進行中的局，點「立即更新」無縫套用）
+let pendingApplyUpdate: (() => void) | null = null;
+
+btnApplyUpdate.addEventListener('click', () => {
+  if (!pendingApplyUpdate) return;
+  btnApplyUpdate.disabled = true;
+  btnApplyUpdate.textContent = '更新中...';
+  pendingApplyUpdate();
+});
+
+btnDismissUpdate.addEventListener('click', () => {
+  updateBanner.classList.add('hidden');
+});
+
+initPwaUpdater({
+  onUpdateAvailable: (applyUpdate) => {
+    pendingApplyUpdate = applyUpdate;
+    btnApplyUpdate.disabled = false;
+    btnApplyUpdate.textContent = '立即更新';
+    updateBanner.classList.remove('hidden');
+  }
+});
 
 syncHud();
 // 先預編譯 Shader 並完成首幀渲染，再優雅淡出 Loading 過場畫面

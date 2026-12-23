@@ -443,6 +443,78 @@ body,
   transition: height 0.04s linear;
 }
 
+/* PWA 發現新版本底部極簡更新膠囊 */
+.update-banner {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: rgba(28, 15, 10, 0.94);
+  border: 1.5px solid #ffd166;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.58),
+    0 0 18px rgba(255, 209, 102, 0.32);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.update-banner.hidden {
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+}
+
+.update-text {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.update-apply-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, #ff9f1c, #e63946);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.update-apply-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.update-apply-btn:active {
+  transform: scale(0.95);
+}
+
+.update-close-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 244, 214, 0.78);
+  font-size: 12px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.update-close-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
 /* 行動裝置與窄視窗專屬精簡排版 */
 @media (max-width: 680px) {
   .top-bar {

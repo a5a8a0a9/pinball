@@ -119,6 +119,13 @@
       <div id="power-bar" class="power-bar">
         <div id="power-fill" class="power-fill"></div>
       </div>
+
+      <!-- PWA 偵測到新版本時的極簡底部更新膠囊 -->
+      <div id="update-banner" class="update-banner hidden" role="status" aria-live="polite">
+        <span class="update-text">✨ 發現新版本</span>
+        <button id="btn-apply-update" class="update-apply-btn" type="button">立即更新</button>
+        <button id="btn-dismiss-update" class="update-close-btn" type="button" aria-label="稍後更新">✕</button>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
