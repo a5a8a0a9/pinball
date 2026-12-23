@@ -239,7 +239,7 @@ export function drawSingleLedPanel(
   panel.texture.needsUpdate = true;
 }
 
-/** 產生單張復古台灣夜市紙本彩票貼圖 */
+/** 產生「小時候彈珠堂」經典復古米白單色感熱紙本彩票貼圖（含中央真鏤空感應圓孔、圓角炭黑框、流水號與小男孩打彈珠線條插畫） */
 export function createTicketTexture(): THREE.CanvasTexture {
   const w = 360;
   const h = 540;
@@ -248,78 +248,216 @@ export function createTicketTexture(): THREE.CanvasTexture {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#fde49c';
+  const ink = '#24221f';
+  const inkSoft = '#423f3a';
+
+  // 1. 復古米白感熱紙基底
+  ctx.fillStyle = '#f5f2ea';
   ctx.fillRect(0, 0, w, h);
 
-  for (let i = 0; i < 600; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(160, 110, 40, 0.08)' : 'rgba(255, 255, 255, 0.14)';
+  // 極細微紙質纖維雜點
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130, 122, 108, 0.06)' : 'rgba(255, 255, 255, 0.25)';
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
 
-  ctx.strokeStyle = '#c8231a';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(20, 24, w - 40, h - 48);
-
-  ctx.strokeStyle = '#d96b1f';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(32, 36, w - 64, h - 72);
-
+  // 2. 頂部與底部撕裂虛線
   ctx.save();
-  ctx.strokeStyle = '#9c5a20';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(60, 56, 50, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 7]);
   ctx.beginPath();
-  ctx.moveTo(0, 6);
-  ctx.lineTo(w, 6);
-  ctx.moveTo(0, h - 6);
-  ctx.lineTo(w, h - 6);
+  ctx.moveTo(0, 3);
+  ctx.lineTo(w, 3);
+  ctx.moveTo(0, h - 3);
+  ctx.lineTo(w, h - 3);
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = '#1c120d';
-  for (const ny of [0, h]) {
+  // 3. 票面圓角外框（上下留出感應圓孔與撕口白邊）
+  const fx = 28;
+  const fy = 46;
+  const fw = w - 56;
+  const fh = h - 92;
+  const r = 18;
+
+  const drawRoundRect = (x: number, y: number, bw: number, bh: number, rad: number) => {
     ctx.beginPath();
-    ctx.arc(0, ny, 16, 0, Math.PI * 2);
-    ctx.arc(w, ny, 16, 0, Math.PI * 2);
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + bw - rad, y);
+    ctx.quadraticCurveTo(x + bw, y, x + bw, y + rad);
+    ctx.lineTo(x + bw, y + bh - rad);
+    ctx.quadraticCurveTo(x + bw, y + bh, x + bw - rad, y + bh);
+    ctx.lineTo(x + rad, y + bh);
+    ctx.quadraticCurveTo(x, y + bh, x, y + bh - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  };
+
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 5;
+  drawRoundRect(fx, fy, fw, fh, r);
+  ctx.stroke();
+
+  // 4. 上方流水號分隔欄（對照實體彩票上方 6 碼流水號區）
+  const numBandY = fy + 64;
+  ctx.beginPath();
+  ctx.moveTo(fx, numBandY);
+  ctx.lineTo(fx + fw, numBandY);
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  ctx.fillStyle = inkSoft;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 32px "Courier New", Consolas, monospace';
+  ctx.fillText('232604', w / 2, fy + 34);
+
+  // 5. 中央「小時候 — 彈珠堂 —」懷舊手寫楷體風格字樣
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 58px "DFKai-SB", "BiauKai", "KaiTi", "Microsoft JhengHei", serif';
+  // 稍微俏皮錯落呈現手寫招牌感
+  ctx.save();
+  ctx.translate(w / 2 - 68, fy + 132);
+  ctx.rotate(-0.07);
+  ctx.fillText('小', 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(w / 2, fy + 125);
+  ctx.rotate(0.03);
+  ctx.fillText('時', 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(w / 2 + 68, fy + 134);
+  ctx.rotate(-0.05);
+  ctx.fillText('候', 0, 0);
+  ctx.restore();
+
+  // 下排「— 彈珠堂 —」
+  ctx.font = '800 28px "DFKai-SB", "BiauKai", "Microsoft JhengHei", serif';
+  ctx.fillText('— 彈 珠 堂 —', w / 2, fy + 186);
+  ctx.restore();
+
+  // 6. 下半部簡筆線條插畫：戴鴨舌帽的小男生伸手拉彈珠檯
+  ctx.save();
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = '#f5f2ea';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 左側斜放的小彈珠檯箱體
+  ctx.beginPath();
+  ctx.moveTo(74, 344);
+  ctx.lineTo(154, 314);
+  ctx.lineTo(188, 392);
+  ctx.lineTo(106, 424);
+  ctx.closePath();
+  ctx.stroke();
+
+  // 彈珠檯內框與幾顆點狀小釘子
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(92, 349);
+  ctx.lineTo(148, 328);
+  ctx.lineTo(172, 384);
+  ctx.lineTo(116, 406);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.fillStyle = ink;
+  for (const [px, py] of [
+    [122, 354],
+    [140, 348],
+    [134, 370],
+    [152, 366],
+    [126, 385]
+  ]) {
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = '#c8231a';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 30px "Microsoft JhengHei", sans-serif';
-  ctx.fillText('★ 小時候彈珠堂 ★', w / 2, 92);
+  // 右側小男生（圓臉＋反戴鴨舌帽＋伸手拉拉桿）
+  const hx = 240;
+  const hy = 342;
+  ctx.lineWidth = 4.2;
+  ctx.fillStyle = '#f5f2ea';
 
-  ctx.fillStyle = '#c8231a';
-  ctx.fillRect(54, 134, w - 108, 128);
-  ctx.fillStyle = '#fff5cf';
-  ctx.font = '900 56px "Microsoft JhengHei", sans-serif';
-  ctx.fillText('彩 票', w / 2, 186);
-  ctx.font = '700 22px sans-serif';
-  ctx.fillText('LUCKY TICKET', w / 2, 236);
+  // 頭部
+  ctx.beginPath();
+  ctx.arc(hx, hy, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
-  ctx.fillStyle = '#7a1c14';
-  ctx.font = '700 24px "Microsoft JhengHei", sans-serif';
-  ctx.fillText('憑本券兌換精美禮品', w / 2, 315);
+  // 鴨舌帽帽身線條與向右後伸出的帽沿
+  ctx.beginPath();
+  ctx.arc(hx + 2, hy - 4, 29, Math.PI * 1.05, Math.PI * 1.98);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(hx - 26, hy - 8);
+  ctx.quadraticCurveTo(hx + 4, hy - 18, hx + 38, hy - 6);
+  ctx.stroke();
+  // 帽沿小尾翼
+  ctx.beginPath();
+  ctx.moveTo(hx + 28, hy - 8);
+  ctx.lineTo(hx + 48, hy - 2);
+  ctx.stroke();
 
-  ctx.fillStyle = '#b51717';
-  ctx.font = 'bold 26px "Courier New", monospace';
-  ctx.fillText('NO. 880429', w / 2, 368);
+  // 專注微笑五官
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(hx - 11, hy + 2, 3, 0, Math.PI * 2);
+  ctx.arc(hx + 4, hy + 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(hx - 4, hy + 11, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
 
-  ctx.fillStyle = '#3b2416';
-  let bx = 66;
-  const barWidths = [4, 2, 6, 3, 2, 7, 3, 5, 2, 4, 6, 2, 3, 5, 4, 2, 6, 3, 2, 5, 4, 3, 6, 2, 4, 3];
-  for (let i = 0; i < barWidths.length && bx < w - 66; i++) {
-    const bw = barWidths[i];
-    if (i % 2 === 0) {
-      ctx.fillRect(bx, 405, bw, 56);
-    }
-    bx += bw + 3;
+  // 身體與伸向彈珠檯拉桿的手臂
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(hx - 12, hy + 29);
+  ctx.lineTo(hx - 24, 424);
+  ctx.moveTo(hx + 18, hy + 27);
+  ctx.lineTo(hx + 28, 424);
+  ctx.stroke();
+
+  // 左手伸去拉彈珠檯拉桿
+  ctx.beginPath();
+  ctx.moveTo(hx - 16, hy + 42);
+  ctx.quadraticCurveTo(195, 405, 174, 396);
+  ctx.stroke();
+  // 小手拳頭
+  ctx.fillStyle = '#f5f2ea';
+  ctx.beginPath();
+  ctx.arc(172, 396, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 7. 真實鏤空打孔：利用 destination-out 挖空兩側半圓撕口與中央圓形光學感應孔！
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  // 左右兩側半圓缺口
+  for (const ny of [0, h]) {
+    ctx.beginPath();
+    ctx.arc(0, ny, 20, 0, Math.PI * 2);
+    ctx.arc(w, ny, 20, 0, Math.PI * 2);
+    ctx.fill();
   }
-
-  ctx.fillStyle = '#7a3b14';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('CHILDHOOD PINBALL • 1 PT', w / 2, 486);
+  // 兩張交界處正中央經典圓形感應孔（上下各挖半圓，Repeat 拼接即成完美圓洞！）
+  for (const ny of [0, h]) {
+    ctx.beginPath();
+    ctx.arc(w / 2, ny, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

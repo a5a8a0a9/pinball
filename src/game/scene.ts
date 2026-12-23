@@ -1051,10 +1051,11 @@ export class PinballScene {
 
     const stripMat = new THREE.MeshStandardMaterial({
       map: this.ticketTex,
-      emissive: 0x3b2a0a,
+      emissive: 0x3a3222,
       emissiveIntensity: 0,
-      roughness: 0.72,
+      roughness: 0.78,
       metalness: 0.02,
+      alphaTest: 0.5,
       side: THREE.DoubleSide
     });
     const stripMesh = new THREE.Mesh(stripGeo, stripMat);
@@ -1076,13 +1077,17 @@ export class PinballScene {
     anchor.position.set(0, -2.15, 0.2);
     dispenserGroup.add(anchor);
 
-    // 出票機左側已折疊收好的實體彩票疊（越收越高！）
+    // 出票機左側已折疊收好的實體米白彩票疊（越收越高！）
     const stackGroup = new THREE.Group();
     stackGroup.position.set(-7.35, -BOARD.halfHeight - 2.65, -0.55);
     this.boardGroup.add(stackGroup);
 
-    const stackSidesMat = new THREE.MeshStandardMaterial({ color: 0xf2d179, roughness: 0.8 });
-    const stackTopMat = new THREE.MeshStandardMaterial({ map: this.ticketTex, roughness: 0.72 });
+    const stackSidesMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.84 });
+    const stackTopMat = new THREE.MeshStandardMaterial({
+      map: this.ticketTex,
+      roughness: 0.78,
+      alphaTest: 0.5
+    });
     const stackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.32, 1.0), [
       stackSidesMat,
       stackSidesMat,
